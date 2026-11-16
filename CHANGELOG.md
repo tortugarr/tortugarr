@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+**About the version numbers:** there is no 4.20.06. It was skipped by mishap: the number was
+set for a build that was never published, and the next release came out as 4.20.07. Nothing is
+missing, everything from it is in 4.20.07. From here on every release is the next number.
+
+**Server** (Tortugarr plugin 1.3.0.39)
+
+- **Moonbase is never updated by itself any more.** Each Tortugarr release now names the
+  Moonbase version it was tested with (3.1.0 for this one), and only a Tortugarr update moves
+  Moonbase on. A newer Moonbase is still checked twice a day, but only to tell the administrator
+  once that it exists and whether it would fit; it stays held back. Until now a newer version
+  that kept the settings and routes the app uses was approved on its own, which is how Moonbase
+  3.1.0 arrived untested on 2026-11-15.
+
 ## 4.20.07 - 2026-11-14 (app build 2000064, Tortugarr plugin 1.3.0.38, Moonfin 3.0.0)
 
 **App**

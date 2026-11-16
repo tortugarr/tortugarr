@@ -1,4 +1,5 @@
 using System.Text;
+using Jellyfin.Plugin.Tortugarr.Configuration;
 using Jellyfin.Plugin.Tortugarr.Services;
 using MediaBrowser.Model.Updates;
 using Xunit;
@@ -78,5 +79,42 @@ public class MoonbaseGateTests
             File.ReadAllBytes(Path.Combine(dir, "3.0.0", "Moonfin.Server.dll")),
             MoonbaseGate.Contract);
         Assert.Equal(new[] { "backdropEnabled" }, missing);
+    }
+
+    [Fact]
+    public void An_unset_or_older_approval_is_raised_to_the_version_this_release_was_tested_with()
+    {
+        var unset = new PluginConfiguration { MoonbaseApprovedVersion = string.Empty };
+        Assert.Equal(Version.Parse(MoonbaseGate.ReleaseMoonbaseVersion), MoonbaseGate.Approve(unset));
+        Assert.Equal(MoonbaseGate.ReleaseMoonbaseVersion, unset.MoonbaseApprovedVersion);
+
+        var older = new PluginConfiguration { MoonbaseApprovedVersion = "3.0.0.0" };
+        Assert.Equal(Version.Parse(MoonbaseGate.ReleaseMoonbaseVersion), MoonbaseGate.Approve(older));
+    }
+
+    [Fact]
+    public void A_newer_approval_is_kept_and_never_raised_further()
+    {
+        // An approval above the release (made by an older Tortugarr) stays; nothing goes higher by itself.
+        var cfg = new PluginConfiguration { MoonbaseApprovedVersion = "9.0.0.0" };
+        Assert.Equal(new Version(9, 0, 0, 0), MoonbaseGate.Approve(cfg));
+        Assert.Equal("9.0.0.0", cfg.MoonbaseApprovedVersion);
+    }
+
+    [Fact]
+    public void A_newer_moonbase_is_only_reported_as_held_back()
+    {
+        var text = MoonbaseGate.HeldBack(new Version(3, 1, 0, 0), "3.2.0.0", "keeps all 40 settings and routes the app uses");
+        Assert.StartsWith("Moonbase 3.2.0.0 held back until a Tortugarr update (stays on 3.1.0.0)", text);
+    }
+
+    [Fact]
+    public void The_approval_code_no_longer_raises_the_version_from_a_candidate()
+    {
+        // Guard against the old auto-approval coming back: the only writer of the approved
+        // version is Approve(), which never goes above ReleaseMoonbaseVersion.
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "Jellyfin.Plugin.Tortugarr", "Services", "MoonbaseGate.cs"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(source, @"cfg\.MoonbaseApprovedVersion\s*="));
     }
 }

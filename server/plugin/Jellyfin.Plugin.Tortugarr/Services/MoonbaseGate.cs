@@ -16,16 +16,25 @@ namespace Jellyfin.Plugin.Tortugarr.Services;
 ///
 /// Now the Moonfin repository is switched off and the Tortugarr repository (served by this
 /// plugin, RepositoryController) lists Moonbase too, but only up to the approved version.
-/// Twice a day this service reads the Moonfin manifest; a newer version is downloaded, its
-/// checksum checked, and its DLL must contain every entry of moonbase-contract.txt (the
-/// settings keys and /Moonfin routes the app uses) that the approved version contains. Then it
-/// is approved and Jellyfin's own plugin updates install it; otherwise it is held back and the
-/// reason is logged and kept in MoonbaseGateStatus.
+///
+/// The approved version is the one this Tortugarr release was tested with
+/// (<see cref="ReleaseMoonbaseVersion"/>); a newer Moonbase arrives only with a newer Tortugarr,
+/// never by itself. Until 1.3.0.39 a newer version that kept the contract was approved on its
+/// own, and Moonbase 3.1.0 went in that way on 2026-11-15 without anyone testing it. Twice a day
+/// this service still reads the Moonfin manifest and checks a newer version against
+/// moonbase-contract.txt (the settings keys and /Moonfin routes the app uses), but only to tell
+/// the administrator that it exists and whether it would fit; it stays held back.
 /// </summary>
 public sealed class MoonbaseGate : Microsoft.Extensions.Hosting.IHostedService
 {
     internal const string UpstreamUrl = "https://raw.githubusercontent.com/Moonfin-Client/Plugin/master/manifest.json";
     internal const string MoonbaseName = "Moonbase";
+
+    /// <summary>
+    /// The Moonbase version this Tortugarr release was tested with. Raise it only in a release
+    /// commit, after the app has been tested on a TV against that Moonbase.
+    /// </summary>
+    internal const string ReleaseMoonbaseVersion = "3.1.0.0";
     private const string DllName = "Moonfin.Server.dll";
     private static readonly TimeSpan Every = TimeSpan.FromHours(12);
     private static readonly object CacheLock = new();
@@ -239,13 +248,7 @@ public sealed class MoonbaseGate : Microsoft.Extensions.Hosting.IHostedService
             _upstreamPackage = (JsonObject)package.DeepClone();
         }
 
-        var approved = ParseVersion(cfg.MoonbaseApprovedVersion);
-        if (approved is null)
-        {
-            approved = installed.Keys.Max()!;
-            cfg.MoonbaseApprovedVersion = approved.ToString();
-            plugin.SaveConfiguration();
-        }
+        var approved = Approve(cfg);
 
         var candidates = (package["versions"] as JsonArray ?? new JsonArray())
             .Where(v => v is not null && ParseVersion((string?)v!["version"]) is { } ver && ver > approved)
@@ -265,40 +268,57 @@ public sealed class MoonbaseGate : Microsoft.Extensions.Hosting.IHostedService
             return;
         }
 
-        foreach (var c in candidates)
+        // Newer versions are only reported, never approved: the next Tortugarr release decides.
+        var newest = candidates[^1];
+        var newestVersion = (string)newest["version"]!;
+        var dll = await DownloadDll(http, newest, ct).ConfigureAwait(false);
+        string fit;
+        if (dll is null)
         {
-            var version = (string)c["version"]!;
-            var dll = await DownloadDll(http, c, ct).ConfigureAwait(false);
-            if (dll is null)
-            {
-                Status(plugin, $"Moonbase {version} held back: download or checksum failed");
-                await _notice.PostAsync("Moonbase", $"Moonbase {version} not installed yet",
-                    "The download or its checksum failed; Tortugarr tries again in 12 hours. Nothing to do.", LogLevel.Information).ConfigureAwait(false);
-                return;
-            }
-
+            fit = "could not be checked (download or checksum failed)";
+        }
+        else
+        {
             var missing = Missing(approvedDll, dll, Contract);
-            if (missing.Count > 0)
-            {
-                var msg = $"Moonbase {version} held back: it no longer has {string.Join(", ", missing.Take(20))} (used by the Tortugarr app)";
-                _log.LogWarning("Tortugarr: {Message}", msg);
-                Status(plugin, msg);
-                await _notice.PostAsync("Moonbase", $"Moonbase {version} held back - Tortugarr update needed",
-                    $"Moonbase {version} no longer has {string.Join(", ", missing.Take(20))}, which the Tortugarr app uses. "
-                    + $"Moonbase stays on {cfg.MoonbaseApprovedVersion} until Tortugarr is updated for it. The app keeps working.",
-                    LogLevel.Warning).ConfigureAwait(false);
-                return;
-            }
+            fit = missing.Count == 0
+                ? $"keeps all {Contract.Count} settings and routes the app uses"
+                : $"no longer has {string.Join(", ", missing.Take(20))} (used by the Tortugarr app)";
+        }
 
-            cfg.MoonbaseApprovedVersion = version;
-            approvedDll = dll;
-            _log.LogInformation("Tortugarr: Moonbase {Version} approved (contract of {Count} entries kept)", version, Contract.Count);
-            Status(plugin, $"Moonbase {version} approved");
-            await _notice.PostAsync("Moonbase", $"Moonbase {version} approved",
-                $"Moonbase {version} passed the Tortugarr check ({Contract.Count} settings and routes the app uses are all there). "
-                + "Jellyfin installs it with its next plugin update; nothing to do.", LogLevel.Information).ConfigureAwait(false);
+        var text = HeldBack(approved, newestVersion, fit);
+        var alreadyTold = cfg.MoonbaseGateStatus.EndsWith(text, StringComparison.Ordinal);
+        Status(plugin, text);
+        if (!alreadyTold)
+        {
+            _log.LogInformation("Tortugarr: {Message}", text);
+            await _notice.PostAsync("Moonbase", $"Moonbase {newestVersion} is out - waiting for Tortugarr",
+                $"Moonbase {newestVersion} is available. It {fit}. Tortugarr keeps Moonbase on {approved} "
+                + "until a Tortugarr update that has been tested with the new version. The app keeps working; nothing to do.",
+                LogLevel.Information).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// The approved Moonbase version: raised to <see cref="ReleaseMoonbaseVersion"/> when it is
+    /// lower or unset, otherwise kept (an older Tortugarr may have approved a newer one; going
+    /// back is a choice for the administrator, not for this service).
+    /// </summary>
+    internal static Version Approve(Configuration.PluginConfiguration cfg)
+    {
+        var release = Version.Parse(ReleaseMoonbaseVersion);
+        var current = ParseVersion(cfg.MoonbaseApprovedVersion);
+        var approved = current is null || current < release ? release : current;
+        if (current != approved)
+        {
+            cfg.MoonbaseApprovedVersion = approved.ToString();
+            Plugin.Instance?.SaveConfiguration();
+        }
+
+        return approved;
+    }
+
+    internal static string HeldBack(Version approved, string newest, string fit) =>
+        $"Moonbase {newest} held back until a Tortugarr update (stays on {approved}); it {fit}";
 
     private static void Status(Plugin plugin, string text)
     {
