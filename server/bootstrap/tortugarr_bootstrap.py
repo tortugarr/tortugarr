@@ -962,6 +962,29 @@ def configure_media_management(app, h):
     ok(f"{app}: media management (hardlinks, subtitles, no re-download of deleted files) set")
 
 
+# Clean names on import. Releases often carry an indexer's advert in front of the name
+# ("www.UIndex.org    -    Blade Runner 2099 S01E01 ..."); with renaming off the file kept it
+# and Jellyfin showed the advert as the episode title (2026-11-25). The formats are the apps'
+# own defaults; one an administrator has set already is kept.
+NAMING_DEFAULTS = {
+    "sonarr": ("renameEpisodes", "standardEpisodeFormat",
+               "{Series Title} - S{season:00}E{episode:00} - {Episode Title} {Quality Full}"),
+    "radarr": ("renameMovies", "standardMovieFormat", "{Movie Title} ({Release Year}) {Quality Full}"),
+}
+
+
+def configure_naming(app, h):
+    if app not in NAMING_DEFAULTS:
+        return
+    switch, fmt_key, fmt = NAMING_DEFAULTS[app]
+    naming = h.get("/config/naming")
+    naming[switch] = True
+    if not str(naming.get(fmt_key) or "").strip():
+        naming[fmt_key] = fmt
+    h.put(f"/config/naming/{naming['id']}", naming)
+    ok(f"{app}: new downloads get clean names (no indexer adverts in titles)")
+
+
 # Events after which Jellyfin should look at the library again. Each is set only when
 # the app supports it (Sonarr and Radarr name some of them differently).
 REFRESH_EVENTS = ["onDownload", "onUpgrade", "onImportComplete", "onRename", "onSeriesDelete",
@@ -1216,6 +1239,7 @@ def configure_arr(app):
     configure_quality(app, h)
     configure_release_filter(app, h)
     configure_media_management(app, h)
+    configure_naming(app, h)
     configure_jellyfin_refresh(app, h)
     return h
 
