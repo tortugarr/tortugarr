@@ -972,6 +972,15 @@ NAMING_DEFAULTS = {
     "radarr": ("renameMovies", "standardMovieFormat", "{Movie Title} ({Release Year}) {Quality Full}"),
 }
 
+# New series and movies get their database id in the folder name, so Jellyfin always matches
+# the right title: Blade Runner 2099 (2026-11-25) was too new for Jellyfin's name search and
+# stayed without metadata until matched by hand. Only the apps' stock folder format is
+# replaced; a custom one is kept. Existing folders keep their names.
+FOLDER_FORMATS = {
+    "sonarr": ("seriesFolderFormat", {"{Series Title}", ""}, "{Series Title} ({Series Year}) [tvdbid-{TvdbId}]"),
+    "radarr": ("movieFolderFormat", {"{Movie Title} ({Release Year})", ""}, "{Movie Title} ({Release Year}) [tmdbid-{TmdbId}]"),
+}
+
 
 def configure_naming(app, h):
     if app not in NAMING_DEFAULTS:
@@ -981,8 +990,11 @@ def configure_naming(app, h):
     naming[switch] = True
     if not str(naming.get(fmt_key) or "").strip():
         naming[fmt_key] = fmt
+    folder_key, stock, tagged = FOLDER_FORMATS[app]
+    if str(naming.get(folder_key) or "").strip() in stock:
+        naming[folder_key] = tagged
     h.put(f"/config/naming/{naming['id']}", naming)
-    ok(f"{app}: new downloads get clean names (no indexer adverts in titles)")
+    ok(f"{app}: new downloads get clean names (no indexer adverts in titles), new folders carry the title's id")
 
 
 # Events after which Jellyfin should look at the library again. Each is set only when

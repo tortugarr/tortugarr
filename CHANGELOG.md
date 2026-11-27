@@ -28,6 +28,11 @@ missing, everything from it is in 4.20.07. From here on every release is the nex
   name, and with renaming off it ended up as the episode's title in the app
   ("www.UIndex.org - Blade Runner"). A naming format you have set yourself is kept. Files already
   in the library keep their names; renaming them would reset what has been watched.
+- **New series and movies always get the right details.** Their folders now carry the title's
+  id, for example `Blade Runner 2099 (2026) [tvdbid-424855]` or `Dune (2021) [tmdbid-438631]`,
+  so Jellyfin matches them straight away. Blade Runner 2099 was too new for Jellyfin's search by
+  name and stayed without a description, pictures or episode titles. Only the stock folder
+  format is replaced, and existing folders keep their names.
 
 ## 4.20.07 - 2026-11-14 (app build 2000064, Tortugarr plugin 1.3.0.38, Moonfin 3.0.0)
 
