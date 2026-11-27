@@ -6,7 +6,16 @@
 set for a build that was never published, and the next release came out as 4.20.07. Nothing is
 missing, everything from it is in 4.20.07. From here on every release is the next number.
 
-**Server** (Tortugarr plugin 1.3.0.40)
+**Server** (Tortugarr plugin 1.3.0.41)
+
+- **Private trackers: downloads keep seeding from the library.** Torrents from a private tracker
+  (NorBits and the like, where a bad ratio costs the account) are no longer dropped after the
+  import. Tortugarr keeps the torrent, lets Radarr or Sonarr move the file into the library as
+  before (seconds, no copy, no extra space), then adds the torrent again in its own category
+  (`tortugarr-seeding`) on the library file and seeds it: at least 7 days, then until ratio 1.0,
+  at most 30 days (all three are settings). Removing a seeding torrent never deletes the file.
+  Public torrents are not affected. In Prowlarr, leave Seed Ratio and Seed Time empty for the
+  private tracker: Tortugarr does the seeding.
 
 - **Moonbase is never updated by itself any more.** Each Tortugarr release now names the
   Moonbase version it was tested with (3.1.0 for this one), and only a Tortugarr update moves

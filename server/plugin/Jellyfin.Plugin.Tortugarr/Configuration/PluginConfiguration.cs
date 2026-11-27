@@ -194,6 +194,25 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool QbitWatchdogEnabled { get; set; } = true;
 
     /// <summary>
+    /// Private-tracker torrents (NorBits and the like) keep seeding from the library file after
+    /// the import, so the account's ratio does not suffer (PrivateSeedService). qBittorrent only.
+    /// </summary>
+    public bool PrivateSeedEnabled { get; set; } = true;
+
+    /// <summary>The ratio a private torrent seeds to before it may stop (after the minimum time).</summary>
+    public double PrivateSeedRatio { get; set; } = 1.0;
+
+    /// <summary>Days a private torrent always seeds, whatever its ratio (no hit-and-run).</summary>
+    public int PrivateSeedMinDays { get; set; } = 7;
+
+    /// <summary>Days after which a private torrent stops even when the ratio was never reached.</summary>
+    public int PrivateSeedMaxDays { get; set; } = 30;
+
+    /// <summary>The qBittorrent category the seeding torrents live in. Radarr and Sonarr do not
+    /// watch it, so they can never remove one of them (with the library file).</summary>
+    public string PrivateSeedCategory { get; set; } = "tortugarr-seeding";
+
+    /// <summary>
     /// Lets the watchdog close qBittorrent when a recheck hangs. Only turn on when something on
     /// qBittorrent's machine starts it again (the Windows keepalive task); off by default.
     /// </summary>

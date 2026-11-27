@@ -260,6 +260,110 @@ public sealed class QbitClient : ITorrentClient
         await Request(HttpMethod.Post, "/api/v2/torrents/resume", Hashes(list), cookie, ct).ConfigureAwait(false);
     }
 
+    // ---- Private-tracker seeding (PrivateSeedService). qBittorrent only.
+
+    /// <summary>The torrent's .torrent file (qBittorrent 4.5+), or null while it has no metadata.</summary>
+    public async Task<byte[]?> Export(string hash, CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        using var req = new HttpRequestMessage(HttpMethod.Get, _base + $"/api/v2/torrents/export?hash={hash.ToLowerInvariant()}");
+        if (cookie.Length > 0)
+        {
+            req.Headers.Add("Cookie", cookie);
+        }
+
+        req.Headers.Referrer = new Uri(_base);
+        using var res = await SendRaw(req, ct).ConfigureAwait(false);
+        if (!res.IsSuccessStatusCode)
+        {
+            return null; // 409: no metadata yet; 404: gone or an old qBittorrent
+        }
+
+        var bytes = await res.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        return bytes.Length > 0 && bytes[0] == (byte)'d' ? bytes : null;
+    }
+
+    /// <summary>A torrent's properties (is_private, save_path ...), or null when it is gone.</summary>
+    public async Task<JsonNode?> Properties(string hash, CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        return await Request(HttpMethod.Get, $"/api/v2/torrents/properties?hash={hash.ToLowerInvariant()}", null, cookie, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Adds a .torrent stopped, in its original layout, so its files can be renamed and
+    /// checked against data that is already there before it starts.</summary>
+    public async Task AddStopped(byte[] torrent, string category, string savePath, CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(torrent), "torrents", "seed.torrent" },
+            { new StringContent(category), "category" },
+            { new StringContent(savePath), "savepath" },
+            { new StringContent("false"), "autoTMM" },
+            { new StringContent("true"), "stopped" },
+            { new StringContent("true"), "paused" },
+            { new StringContent("Original"), "contentLayout" },
+        };
+        await Request(HttpMethod.Post, "/api/v2/torrents/add", form, cookie, ct).ConfigureAwait(false);
+    }
+
+    public async Task RenameFile(string hash, string oldPath, string newPath, CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["hash"] = hash.ToLowerInvariant(), ["oldPath"] = oldPath, ["newPath"] = newPath,
+        });
+        await Request(HttpMethod.Post, "/api/v2/torrents/renameFile", form, cookie, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Sets the download priority of files by index (0 = do not download).</summary>
+    public async Task FilePriority(string hash, IEnumerable<int> ids, int priority, CancellationToken ct)
+    {
+        var list = string.Join('|', ids);
+        if (list.Length == 0)
+        {
+            return;
+        }
+
+        var cookie = await Login(ct).ConfigureAwait(false);
+        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["hash"] = hash.ToLowerInvariant(), ["id"] = list, ["priority"] = priority.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+        await Request(HttpMethod.Post, "/api/v2/torrents/filePrio", form, cookie, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>No share limit for these torrents (Tortugarr decides when they stop), and force
+    /// start so seeding never takes a download's place in the queue.</summary>
+    public async Task SeedWithoutLimits(string hash, CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        var h = hash.ToLowerInvariant();
+        var limits = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["hashes"] = h, ["ratioLimit"] = "-1", ["seedingTimeLimit"] = "-1", ["inactiveSeedingTimeLimit"] = "-1",
+        });
+        await Request(HttpMethod.Post, "/api/v2/torrents/setShareLimits", limits, cookie, ct).ConfigureAwait(false);
+        var force = new FormUrlEncodedContent(new Dictionary<string, string> { ["hashes"] = h, ["value"] = "true" });
+        await Request(HttpMethod.Post, "/api/v2/torrents/setForceStart", force, cookie, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Makes sure a category exists (no folder of its own; torrents keep theirs).</summary>
+    public async Task EnsureCategory(string category, CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        var have = await Request(HttpMethod.Get, "/api/v2/torrents/categories", null, cookie, ct).ConfigureAwait(false) as JsonObject;
+        if (have?.ContainsKey(category) == true)
+        {
+            return;
+        }
+
+        var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["category"] = category, ["savePath"] = string.Empty });
+        await Request(HttpMethod.Post, "/api/v2/torrents/createCategory", form, cookie, ct).ConfigureAwait(false);
+    }
+
     private static FormUrlEncodedContent Hashes(IEnumerable<string> hashes) =>
         new(new Dictionary<string, string> { ["hashes"] = string.Join('|', hashes).ToLowerInvariant() });
 
