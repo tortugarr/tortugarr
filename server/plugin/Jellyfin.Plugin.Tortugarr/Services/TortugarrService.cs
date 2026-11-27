@@ -1294,6 +1294,7 @@ public sealed class TortugarrService
 
             var category = job.IsMovie ? Cfg.MovieCategory : Cfg.TvCategory;
             var target = CategoryPath(inc.Remote, category);
+            EnsureCategoryFolder(inc.Local, category);
             await Qbit.EditCategory(category, target, ct).ConfigureAwait(false);
             LastCategoryPaths[category] = target;
             _log.LogInformation("Download folder for {Category}: {Path} (the title's own library)", category, target);
@@ -1327,6 +1328,38 @@ public sealed class TortugarrService
         catch (Exception)
         {
             // Not writable here: the folder is simply not chosen (no free space known).
+        }
+    }
+
+    /// <summary>
+    /// Creates the category's folder inside a library's .incoming (for example .incoming/sonarr)
+    /// with an empty .keep file in it. Sonarr and Radarr delete empty folders in a library on
+    /// every disk scan ("Delete empty folders"), and a category pointed at a folder that is gone
+    /// makes them report a remote path mapping error until the first download (2026-11-14).
+    /// Only inside a .incoming that exists; a plain download folder is left alone.
+    /// </summary>
+    internal static void EnsureCategoryFolder(string incomingLocal, string category)
+    {
+        if (string.IsNullOrWhiteSpace(category)
+            || !incomingLocal.TrimEnd('/').EndsWith("/.incoming", StringComparison.Ordinal)
+            || !Directory.Exists(incomingLocal))
+        {
+            return;
+        }
+
+        try
+        {
+            var folder = Path.Combine(incomingLocal, category);
+            Directory.CreateDirectory(folder);
+            var keep = Path.Combine(folder, ".keep");
+            if (!File.Exists(keep))
+            {
+                File.WriteAllText(keep, string.Empty);
+            }
+        }
+        catch (Exception)
+        {
+            // Not writable here: the download client creates the folder itself on the first grab.
         }
     }
 
@@ -1392,6 +1425,12 @@ public sealed class TortugarrService
         if (onlyWhenChanged && LastCategoryPaths.TryGetValue(category, out var last) && last == path)
         {
             return;
+        }
+
+        var bestLocal = roots.FirstOrDefault(r => r.Remote == best.Value.Remote).Local;
+        if (bestLocal is not null)
+        {
+            EnsureCategoryFolder(bestLocal, category);
         }
 
         try

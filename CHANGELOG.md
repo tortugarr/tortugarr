@@ -6,7 +6,7 @@
 set for a build that was never published, and the next release came out as 4.20.07. Nothing is
 missing, everything from it is in 4.20.07. From here on every release is the next number.
 
-**Server** (Tortugarr plugin 1.3.0.39)
+**Server** (Tortugarr plugin 1.3.0.40)
 
 - **Moonbase is never updated by itself any more.** Each Tortugarr release now names the
   Moonbase version it was tested with (3.1.0 for this one), and only a Tortugarr update moves
@@ -14,6 +14,11 @@ missing, everything from it is in 4.20.07. From here on every release is the nex
   once that it exists and whether it would fit; it stays held back. Until now a newer version
   that kept the settings and routes the app uses was approved on its own, which is how Moonbase
   3.1.0 arrived untested on 2026-11-15.
+- **No more "directory does not appear to exist" warning in Sonarr.** When Tortugarr points
+  downloads at a library's hidden `.incoming` folder, it now also creates the `sonarr` or
+  `radarr` folder inside it with a small `.keep` file. Sonarr and Radarr delete empty folders in
+  a library on every disk scan, so the folder used to disappear before the first download came
+  and Sonarr reported a remote path mapping problem.
 
 **Installer**
 
