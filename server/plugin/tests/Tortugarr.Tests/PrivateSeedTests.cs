@@ -115,4 +115,26 @@ public class PrivateSeedTests
         Assert.Matches(@"Delete\([^)]*deleteFiles: false", source);
         Assert.DoesNotMatch(@"\.Delete\([^,]+,\s*true", source);
     }
+
+    [Theory]
+    [InlineData("stoppedDL", -2, true)]   // added, limits refused, never started (global limit)
+    [InlineData("stoppedUP", -2, true)]
+    [InlineData("pausedDL", -2, true)]    // qBittorrent 4.x name
+    [InlineData("stalledUP", -1, false)]  // seeding as it should
+    [InlineData("checkingDL", -1, false)] // the recheck after a finished attempt
+    [InlineData("stoppedUP", -1, false)]  // the user stopped a finished one
+    public void HalfAddedOnlyCatchesTorrentsThatWereNeverFinished(string state, double ratioLimit, bool half)
+    {
+        var t = new System.Text.Json.Nodes.JsonObject { ["state"] = state, ["ratio_limit"] = ratioLimit };
+        Assert.Equal(half, PrivateSeedPlan.HalfAdded(t));
+    }
+
+    [Fact]
+    public void ShareLimitsCarryTheParametersQbittorrent5Requires()
+    {
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "Jellyfin.Plugin.Tortugarr", "Services", "ServiceClients.cs"));
+        Assert.Contains("[\"shareLimitAction\"]", source);
+        Assert.Contains("[\"shareLimitsMode\"]", source);
+    }
 }

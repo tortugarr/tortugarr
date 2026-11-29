@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Tortugarr.Services;
 
 /// <summary>
-/// Private-tracker seeding (2026-11-27, for the owner's NorBits account). Tortugarr stops every
+/// Private-tracker seeding (2026-11-27). Tortugarr stops every
 /// finished torrent so Radarr/Sonarr MOVE the file into the library in seconds, and they then
 /// remove the torrent. On a private tracker that is a hit-and-run. So for a private torrent:
 ///
@@ -110,6 +110,15 @@ public static class PrivateSeedPlan
     public static double Ratio(long uploaded, long size) => size > 0 ? (double)uploaded / size : 0;
 
     /// <summary>Stop when the maximum time is up, or after the minimum time once the ratio is reached.</summary>
+    /// <summary>
+    /// Added to the seeding category but never started: the attempt to seed it again stopped
+    /// half way (2026-11-27, qBittorrent 5.3 refused the share limits). A finished attempt
+    /// set its own ratio limit to -1 (none); one that stopped half way still has the global one.
+    /// </summary>
+    public static bool HalfAdded(System.Text.Json.Nodes.JsonNode t) =>
+        (double?)t["ratio_limit"] != -1
+        && ((string?)t["state"] ?? string.Empty) is "stoppedDL" or "pausedDL" or "stoppedUP" or "pausedUP";
+
     public static bool ShouldStop(TimeSpan seeding, double ratio, double target, int minDays, int maxDays) =>
         seeding >= TimeSpan.FromDays(Math.Max(maxDays, minDays))
         || (seeding >= TimeSpan.FromDays(minDays) && ratio >= target);
@@ -140,6 +149,9 @@ public sealed class PrivateSeedEntry
 
     /// <summary>Set once something went wrong and the admin was told.</summary>
     public bool Warned { get; set; }
+
+    /// <summary>After a failed attempt to seed it again, the next one waits until this.</summary>
+    public DateTimeOffset? RetryAt { get; set; }
 }
 
 /// <summary>Runs <see cref="PrivateSeedPlan"/> against qBittorrent, Radarr and Sonarr.</summary>
@@ -152,6 +164,9 @@ public sealed class PrivateSeedService : Microsoft.Extensions.Hosting.IHostedSer
 
     /// <summary>The library file missing this long (the title was deleted): the torrent goes.</summary>
     internal static readonly TimeSpan MissingFor = TimeSpan.FromHours(1);
+
+    /// <summary>How long a failed attempt to seed again waits before the next one.</summary>
+    internal static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(10);
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -273,6 +288,14 @@ public sealed class PrivateSeedService : Microsoft.Extensions.Hosting.IHostedSer
             var now = all.FirstOrDefault(t => HashOf(t) == e.Hash);
             if (now is not null)
             {
+                if ((string?)now["category"] == cfg.PrivateSeedCategory && PrivateSeedPlan.HalfAdded(now))
+                {
+                    // Added again but never started (the attempt failed half way): take it away,
+                    // without the library file, so the next pass does every step again.
+                    await q.Delete(e.Hash, deleteFiles: false, ct).ConfigureAwait(false);
+                    continue;
+                }
+
                 if ((string?)now["category"] == cfg.PrivateSeedCategory)
                 {
                     e.Phase = "seeding";
@@ -285,6 +308,11 @@ public sealed class PrivateSeedService : Microsoft.Extensions.Hosting.IHostedSer
                 }
 
                 continue; // still downloading or not imported yet
+            }
+
+            if (e.RetryAt is { } retry && DateTimeOffset.UtcNow < retry)
+            {
+                continue;
             }
 
             var imports = await ImportsFor(e, cfg, ct).ConfigureAwait(false);
@@ -304,7 +332,19 @@ public sealed class PrivateSeedService : Microsoft.Extensions.Hosting.IHostedSer
             }
             catch (Exception ex) when (ex is UpstreamException or HttpRequestException or IOException)
             {
-                await WarnOnce(e, $"could not seed it again: {ex.Message}", ct).ConfigureAwait(false);
+                // A torrent added but not started would otherwise stay stopped for good.
+                try
+                {
+                    await q.Delete(e.Hash, deleteFiles: false, ct).ConfigureAwait(false);
+                }
+                catch (Exception again) when (again is UpstreamException or HttpRequestException or IOException)
+                {
+                    _log.LogDebug(again, "Tortugarr: could not take {Name} away after the failed attempt", e.Name);
+                }
+
+                e.RetryAt = DateTimeOffset.UtcNow + RetryAfter;
+                Save();
+                await WarnOnce(e, $"could not seed it again (tries again in {RetryAfter.TotalMinutes:0} minutes): {ex.Message}", ct).ConfigureAwait(false);
             }
         }
     }

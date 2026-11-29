@@ -344,6 +344,9 @@ public sealed class QbitClient : ITorrentClient
         var limits = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["hashes"] = h, ["ratioLimit"] = "-1", ["seedingTimeLimit"] = "-1", ["inactiveSeedingTimeLimit"] = "-1",
+            // qBittorrent 5.x answers 400 "Missing required parameters" without these two
+            // (seen 2026-11-27 on 5.3.1, WebAPI 2.16.2); older versions ignore them.
+            ["shareLimitAction"] = "Stop", ["shareLimitsMode"] = "MatchAny",
         });
         await Request(HttpMethod.Post, "/api/v2/torrents/setShareLimits", limits, cookie, ct).ConfigureAwait(false);
         var force = new FormUrlEncodedContent(new Dictionary<string, string> { ["hashes"] = h, ["value"] = "true" });

@@ -194,7 +194,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool QbitWatchdogEnabled { get; set; } = true;
 
     /// <summary>
-    /// Private-tracker torrents (NorBits and the like) keep seeding from the library file after
+    /// Private-tracker torrents keep seeding from the library file after
     /// the import, so the account's ratio does not suffer (PrivateSeedService). qBittorrent only.
     /// </summary>
     public bool PrivateSeedEnabled { get; set; } = true;
