@@ -41,6 +41,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<QbitWatchdog>();
         serviceCollection.AddHostedService<PrivateSeedService>();
         serviceCollection.AddHostedService<SpaceRescue>();
+        serviceCollection.AddHostedService<DownloadPlacer>();
         serviceCollection.AddHostedService<SeerrFourKSync>();
     }
 }

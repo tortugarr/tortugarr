@@ -12,4 +12,11 @@ public class QbitKeepInPlaceTests
         var pref = JsonNode.Parse(QbitClient.KeepTorrentsInPlace)!;
         Assert.False((bool)pref["category_changed_tmm_enabled"]!);
     }
+
+    [Fact]
+    public void No_space_is_reserved_up_front()
+    {
+        var pref = JsonNode.Parse(QbitClient.KeepTorrentsInPlace)!;
+        Assert.False((bool)pref["preallocate_all"]!);
+    }
 }

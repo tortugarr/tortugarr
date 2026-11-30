@@ -6,7 +6,7 @@
 set for a build that was never published, and the next release came out as 4.20.07. Nothing is
 missing, everything from it is in 4.20.07. From here on every release is the next number.
 
-**Server** (Tortugarr plugin 1.3.0.42)
+**Server** (Tortugarr plugin 1.3.0.44)
 
 - **Private trackers: downloads keep seeding from the library.** Torrents from a private tracker
   (where a bad ratio costs the account) are no longer dropped after the
@@ -20,6 +20,14 @@ missing, everything from it is in 4.20.07. From here on every release is the nex
   takes it away again (never the file) and tries again 10 minutes later instead of leaving it
   stopped.
 
+- **A night of downloads no longer fills one drive.** Where a download goes now counts what is
+  still on its way to each drive, not only the free space right now. A batch of grabs used to
+  see the same free space for every one of them: three seasons of a series (109 GB) were all
+  sent to a drive with less than that, it filled up, and since the stuck downloads held every
+  download slot, nothing else moved either. Every 20 seconds Tortugarr now also moves new
+  downloads off a drive that would run out, to the drive with room, and keeps the download
+  folders pointed there. It also switches off qBittorrent's "pre-allocate disk space", which
+  reserved the full size of a season the moment it started.
 - **Moonbase is never updated by itself any more.** Each Tortugarr release now names the
   Moonbase version it was tested with (3.1.0 for this one), and only a Tortugarr update moves
   Moonbase on. A newer Moonbase is still checked twice a day, but only to tell the administrator

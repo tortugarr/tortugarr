@@ -377,8 +377,32 @@ public sealed class QbitClient : ITorrentClient
         await Request(HttpMethod.Post, "/api/v2/app/shutdown", null, cookie, ct).ConfigureAwait(false);
     }
 
-    /// <summary>qBittorrent preference: a category's new folder does not move its torrents.</summary>
-    internal const string KeepTorrentsInPlace = "{\"category_changed_tmm_enabled\":false}";
+    /// <summary>
+    /// qBittorrent preferences Tortugarr relies on: a category's new folder does not move its
+    /// torrents (2026-11-12), and no space is reserved up front (2026-11-30: "pre-allocate disk
+    /// space for all files" was on, so one started season took 38 GB of H: at once, the drive
+    /// filled with 4 GB actually downloaded, and moving such a download copied all 38 GB).
+    /// </summary>
+    internal const string KeepTorrentsInPlace = "{\"category_changed_tmm_enabled\":false,\"preallocate_all\":false}";
+
+    /// <summary>Sets <see cref="KeepTorrentsInPlace"/>.</summary>
+    public async Task EnsurePreferences(CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        var pref = new FormUrlEncodedContent(new Dictionary<string, string> { ["json"] = KeepTorrentsInPlace });
+        await Request(HttpMethod.Post, "/api/v2/app/setPreferences", pref, cookie, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Moves torrents to another folder; qBittorrent moves what is already downloaded.</summary>
+    public async Task SetLocation(IEnumerable<string> hashes, string location, CancellationToken ct)
+    {
+        var cookie = await Login(ct).ConfigureAwait(false);
+        var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["hashes"] = string.Join('|', hashes.Select(h => h.ToLowerInvariant())), ["location"] = location,
+        });
+        await Request(HttpMethod.Post, "/api/v2/torrents/setLocation", form, cookie, ct).ConfigureAwait(false);
+    }
 
     /// <summary>Points a category at a folder; torrents added to it from now on save there.</summary>
     public async Task EditCategory(string category, string savePath, CancellationToken ct)

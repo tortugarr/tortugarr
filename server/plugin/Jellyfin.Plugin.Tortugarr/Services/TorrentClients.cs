@@ -44,6 +44,12 @@ public interface ITorrentClient
     /// <summary>Points a category at a folder (qBittorrent); the others take the folder per torrent.</summary>
     Task EditCategory(string category, string savePath, CancellationToken ct);
 
+    /// <summary>Moves torrents to another folder (qBittorrent only; others ignore it).</summary>
+    Task SetLocation(IEnumerable<string> hashes, string location, CancellationToken ct);
+
+    /// <summary>Sets the client preferences Tortugarr relies on (qBittorrent only).</summary>
+    Task EnsurePreferences(CancellationToken ct);
+
     Task<long?> FreeSpace(CancellationToken ct);
 
     Task<string> Version(CancellationToken ct);
@@ -236,6 +242,10 @@ public sealed class TransmissionClient : ITorrentClient
     public Task Shutdown(CancellationToken ct) => throw new NotSupportedException("Transmission is not restarted by Tortugarr");
 
     public Task EditCategory(string category, string savePath, CancellationToken ct) => Task.CompletedTask;
+
+    public Task SetLocation(IEnumerable<string> hashes, string location, CancellationToken ct) => Task.CompletedTask;
+
+    public Task EnsurePreferences(CancellationToken ct) => Task.CompletedTask;
 
     public async Task<long?> FreeSpace(CancellationToken ct)
     {
@@ -488,6 +498,10 @@ public sealed class DelugeClient : ITorrentClient
     public Task Shutdown(CancellationToken ct) => throw new NotSupportedException("Deluge is not restarted by Tortugarr");
 
     public Task EditCategory(string category, string savePath, CancellationToken ct) => Task.CompletedTask;
+
+    public Task SetLocation(IEnumerable<string> hashes, string location, CancellationToken ct) => Task.CompletedTask;
+
+    public Task EnsurePreferences(CancellationToken ct) => Task.CompletedTask;
 
     public async Task<long?> FreeSpace(CancellationToken ct) => (long?)await Call("core.get_free_space", new JsonArray(), ct).ConfigureAwait(false);
 

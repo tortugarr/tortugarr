@@ -1287,7 +1287,8 @@ public sealed class TortugarrService
             }
 
             EnsureIncomingFolder(inc.Local);
-            if (FreeBytes(inc.Local) is not long free || NeedsRoom(free, size))
+            if (FreeBytes(inc.Local) is not long free
+                || NeedsRoom(free - await PendingOnDriveAsync(inc.Remote, ct).ConfigureAwait(false), size))
             {
                 return;
             }
@@ -1415,7 +1416,27 @@ public sealed class TortugarrService
             EnsureIncomingFolder(local);
         }
 
-        var best = DownloadRootToFill(roots, FreeBytes, size, Cfg.FillFloorBytes);
+        // What is still to come counts as used (2026-11-30: a burst of grabs filled H: because
+        // each one saw the free space before the others had written anything).
+        var pending = new Dictionary<string, long>(StringComparer.Ordinal);
+        try
+        {
+            var unfinished = (await Qbit.List(category, ct).ConfigureAwait(false))
+                .Select(DownloadPlacement.From).OfType<DownloadPlacement.Torrent>().ToList();
+            pending = DownloadPlacement.Pending(unfinished, roots.Select(r => CategoryPath(r.Remote, category)).ToList());
+        }
+        catch (Exception e) when (e is UpstreamException or HttpRequestException)
+        {
+            _log.LogDebug(e, "Tortugarr: unfinished downloads unknown, free space alone decides");
+        }
+
+        var best = DownloadRootToFill(
+            roots,
+            local => FreeBytes(local) is long free
+                ? free - pending.GetValueOrDefault(CategoryPath(roots.First(r => r.Local == local).Remote, category))
+                : null,
+            size,
+            Cfg.FillFloorBytes);
         if (best is null)
         {
             return;
@@ -1649,6 +1670,11 @@ public sealed class TortugarrService
 
         var roots = await arr.Get("/rootfolder", ct).ConfigureAwait(false) as JsonArray ?? new JsonArray();
         var free = (long?)roots.FirstOrDefault(r => ((string?)r?["path"] ?? string.Empty).TrimEnd('/') == from)?["freeSpace"];
+        if (free is long f && IncomingForTitle(Cfg.IncomingRoots, (string?)title["path"] ?? from) is { } inc)
+        {
+            free = f - await PendingOnDriveAsync(inc.Remote, ct).ConfigureAwait(false);
+        }
+
         if (!NeedsRoom(free, size))
         {
             return;
@@ -1667,6 +1693,34 @@ public sealed class TortugarrService
             ["moveFiles"] = true,
         }, ct).ConfigureAwait(false);
         _log.LogWarning("Tortugarr: {Title} moved from {From} to {To} before the grab: no room for {Size} MB", (string?)title["title"], from, target, size >> 20);
+    }
+
+    /// <summary>
+    /// Bytes still to come on the drive of a client path (H:\-=Serier=-\.incoming -> every
+    /// unfinished torrent on H:). qBittorrent does not reserve space, so free space alone said yes
+    /// to every grab of a night's batch (2026-11-30: 109 GB sent to a nearly full H:).
+    /// </summary>
+    internal static long PendingOnDrive(IEnumerable<JsonNode?> torrents, string remote)
+    {
+        var drive = remote.Length >= 2 && remote[1] == ':' ? remote[..2] : null;
+        return torrents
+            .Select(DownloadPlacement.From).OfType<DownloadPlacement.Torrent>()
+            .Where(t => drive is not null
+                ? t.SavePath.StartsWith(drive, StringComparison.OrdinalIgnoreCase)
+                : DownloadPlacement.RootOf(t.SavePath, new[] { remote }) is not null)
+            .Sum(t => Math.Max(0, t.Left));
+    }
+
+    private async Task<long> PendingOnDriveAsync(string remote, CancellationToken ct)
+    {
+        try
+        {
+            return PendingOnDrive(await Qbit.ListAll(ct).ConfigureAwait(false), remote);
+        }
+        catch (Exception e) when (e is UpstreamException or HttpRequestException)
+        {
+            return 0;
+        }
     }
 
     /// <summary>True when a drive with this much free space cannot take the download (2 GB to spare).</summary>
