@@ -1,12 +1,17 @@
 # Changelog
 
-## 4.20.08 - 2026-12-03 (app build 2000065, Tortugarr plugin 1.3.0.44, Moonfin 3.0.0)
+## 4.20.08 - 2026-12-03 (app build 2000065, Tortugarr plugin 1.3.0.45, Moonfin 3.0.0)
 
 **About the version numbers:** there is no 4.20.06. It was skipped by mishap: the number was
 set for a build that was never published, and the next release came out as 4.20.07. Nothing is
 missing, everything from it is in 4.20.07. From here on every release is the next number.
 
-**Server** (Tortugarr plugin 1.3.0.44)
+**Server** (Tortugarr plugin 1.3.0.45)
+
+- **Releases from a private tracker are marked in the release list.** A tracker Prowlarr calls
+  private (where every download counts against the account's ratio) now shows a warning on each
+  of its releases in the app's list: "NOTE: private tracker, this download counts against your
+  ratio". Tortugarr finds out which trackers are private from Prowlarr by itself; nothing to set.
 
 - **Private trackers: downloads keep seeding from the library.** Torrents from a private tracker
   (where a bad ratio costs the account) are no longer dropped after the
@@ -46,6 +51,11 @@ missing, everything from it is in 4.20.07. From here on every release is the nex
   genres (for example "Documentary" or "Science Fiction · Action · Comedy") when it has none of
   its own. Jellyfin never gives seasons genres and many episodes lack them, so these pages used
   to show none at all, while the series and every film did.
+
+- **Private-tracker releases carry a warning in the release list.** An amber warning with the
+  text "NOTE: private tracker, this download counts against your ratio" sits under each such
+  release, so nobody spends the account's ratio on one by mistake. Needs the Tortugarr plugin
+  1.3.0.45; with an older plugin the list looks as before.
 
 **Installer**
 

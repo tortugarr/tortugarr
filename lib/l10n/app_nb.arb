@@ -11376,6 +11376,7 @@
     "tgAutoReasonStutter": "byttet etter hakking",
     "tgOverSizeLimit": "Over størrelsesgrensen din ({limit})",
     "tgOverSizeLimitUnknown": "Over størrelsesgrensen din (antall episoder i sesongen er ukjent)",
+    "tgPrivateTrackerWarning": "OBS: privat tracker, denne nedlastingen teller på ratioen din",
     "tgLimitThisWeek": "Denne uka: {used}",
     "tgLimitMoviesUsed": "{used} av {limit} filmer",
     "tgLimitEpisodesUsed": "{used} av {limit} episoder",

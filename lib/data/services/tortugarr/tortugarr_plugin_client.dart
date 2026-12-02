@@ -220,6 +220,10 @@ class TortugarrRelease {
   /// Its own trackers say nobody shares it (2026-11-07).
   final bool dead;
 
+  /// From a private tracker, where a download costs the account ratio
+  /// (2026-12-03). Older plugins never send it.
+  final bool privateTracker;
+
   const TortugarrRelease({
     required this.guid,
     required this.indexerId,
@@ -239,6 +243,7 @@ class TortugarrRelease {
     this.overLimit = false,
     this.liveSeeders,
     this.dead = false,
+    this.privateTracker = false,
   });
 
   factory TortugarrRelease.fromJson(Map<String, dynamic> json) => TortugarrRelease(
@@ -259,6 +264,7 @@ class TortugarrRelease {
         overLimit: json['overLimit'] == true,
         liveSeeders: (json['liveSeeders'] as num?)?.toInt(),
         dead: json['dead'] == true,
+        privateTracker: json['privateTracker'] == true,
         rejections: [
           for (final r in (json['rejections'] as List? ?? const [])) '$r',
         ],

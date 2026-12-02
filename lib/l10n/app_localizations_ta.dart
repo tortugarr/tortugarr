@@ -18648,6 +18648,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'Over your size limit (the season\'s episode count is unknown)';
 
   @override
+  String get tgPrivateTrackerWarning =>
+      'NOTE: private tracker, this download counts against your ratio';
+
+  @override
   String tgLimitThisWeek(String used) {
     return 'This week: $used';
   }

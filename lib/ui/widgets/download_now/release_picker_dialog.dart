@@ -435,6 +435,10 @@ class _ReleaseRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (release.privateTracker) ...[
+                        const SizedBox(height: 6),
+                        const _PrivateTrackerWarning(),
+                      ],
                       if (audio.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Wrap(
@@ -477,6 +481,41 @@ class _ReleaseRow extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The warning on a release from a private tracker: a download there costs the
+/// account ratio, so it must never be taken by mistake (2026-12-03).
+class _PrivateTrackerWarning extends StatelessWidget {
+  const _PrivateTrackerWarning();
+
+  static const _amber = Color(0xFFFFB300);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: _amber.withValues(alpha: 0.18),
+        borderRadius: AppRadius.circular(6),
+        border: Border.all(color: _amber),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: _amber, size: 16),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              appL10n().tgPrivateTrackerWarning,
+              style: const TextStyle(color: _amber, fontSize: 12, fontWeight: FontWeight.w700),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -17380,6 +17380,7 @@
         }
     },
     "tgOverSizeLimitUnknown": "Over your size limit (the season's episode count is unknown)",
+    "tgPrivateTrackerWarning": "NOTE: private tracker, this download counts against your ratio",
     "tgLimitThisWeek": "This week: {used}",
     "@tgLimitThisWeek": {
         "placeholders": {

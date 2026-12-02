@@ -32037,6 +32037,12 @@ abstract class AppLocalizations {
   /// **'Over your size limit (the season\'s episode count is unknown)'**
   String get tgOverSizeLimitUnknown;
 
+  /// No description provided for @tgPrivateTrackerWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'NOTE: private tracker, this download counts against your ratio'**
+  String get tgPrivateTrackerWarning;
+
   /// No description provided for @tgLimitThisWeek.
   ///
   /// In en, this message translates to:

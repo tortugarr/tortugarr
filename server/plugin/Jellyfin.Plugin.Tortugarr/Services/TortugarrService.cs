@@ -386,6 +386,7 @@ public sealed class TortugarrService
         var (releases, early) = filter.Apply(raw.Where(x => x is not null).Select(x => ArrRelease.FromJson(x!)), "movie", home, job.Request.AllowSd);
         LogSearch(job, "Radarr", raw.Count, releases.Count, filter, early);
         MarkOverLimit(job, releases);
+        await MarkPrivateTrackers(radarr, releases, ct).ConfigureAwait(false);
         await CheckLiveSeeds(releases, ct).ConfigureAwait(false);
         Remember(job, releases);
         var unavailable = await UnavailableIndexers(radarr, ct).ConfigureAwait(false);
@@ -431,6 +432,7 @@ public sealed class TortugarrService
         }
 
         MarkOverLimit(job, releases);
+        await MarkPrivateTrackers(sonarr, releases, ct).ConfigureAwait(false);
         await CheckLiveSeeds(releases, ct).ConfigureAwait(false);
         Remember(job, releases);
         var unavailable = await UnavailableIndexers(sonarr, ct).ConfigureAwait(false);
@@ -611,6 +613,68 @@ public sealed class TortugarrService
         var episodes = await sonarr.Get($"/episode?seriesId={seriesId}&seasonNumber={season}", ct).ConfigureAwait(false) as JsonArray;
         return episodes?.Count ?? 0;
     }
+
+    // ------------------------------------------------------------------ private trackers (2026-12-03)
+
+    /// <summary>
+    /// Sets <see cref="ReleaseDto.PrivateTracker"/> on releases from an indexer Prowlarr calls
+    /// private. Without Prowlarr, or when it cannot be asked, nothing is marked: the search
+    /// itself never fails over this.
+    /// </summary>
+    private async Task MarkPrivateTrackers(ArrClient arr, List<ReleaseDto> releases, CancellationToken ct)
+    {
+        if (releases.Count == 0 || string.IsNullOrWhiteSpace(Cfg.ProwlarrUrl) || string.IsNullOrWhiteSpace(Cfg.ProwlarrApiKey))
+        {
+            return;
+        }
+
+        try
+        {
+            var arrIndexers = await arr.Get("/indexer", ct).ConfigureAwait(false) as JsonArray ?? new JsonArray();
+            var prowlarrIndexers = await Prowlarr.Get("/indexer", ct).ConfigureAwait(false) as JsonArray ?? new JsonArray();
+            var ids = PrivateArrIndexerIds(arrIndexers, prowlarrIndexers);
+            foreach (var r in releases)
+            {
+                r.PrivateTracker = ids.Contains(r.IndexerId);
+            }
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log.LogDebug(e, "Tortugarr: private trackers not marked");
+        }
+    }
+
+    /// <summary>
+    /// The Radarr/Sonarr indexer ids whose Prowlarr indexer is private. Prowlarr syncs each of its
+    /// indexers with a base URL that ends in the Prowlarr indexer id (http://prowlarr:9696/11/).
+    /// </summary>
+    internal static HashSet<int> PrivateArrIndexerIds(JsonArray arrIndexers, JsonArray prowlarrIndexers)
+    {
+        var privateProwlarr = prowlarrIndexers
+            .Where(p => p is not null && string.Equals((string?)p!["privacy"], "private", StringComparison.OrdinalIgnoreCase))
+            .Select(p => (int?)p!["id"])
+            .OfType<int>()
+            .ToHashSet();
+        var ids = new HashSet<int>();
+        foreach (var a in arrIndexers)
+        {
+            if (a?["fields"] is not JsonArray fields || (int?)a["id"] is not int arrId)
+            {
+                continue;
+            }
+
+            var baseUrl = fields.FirstOrDefault(f => (string?)f?["name"] == "baseUrl")?["value"]?.ToString();
+            var m = baseUrl is null ? null : ProwlarrIdInUrl.Match(baseUrl);
+            if (m is { Success: true } && int.TryParse(m.Groups[1].Value, out var prowlarrId) && privateProwlarr.Contains(prowlarrId))
+            {
+                ids.Add(arrId);
+            }
+        }
+
+        return ids;
+    }
+
+    private static readonly Regex ProwlarrIdInUrl = new(@"/(\d+)/?$", RegexOptions.Compiled);
 
     // ------------------------------------------------------------------ live seeders (2026-11-07)
 

@@ -136,6 +136,12 @@ public sealed class ReleaseDto
     /// <summary>Bigger than the searching user's size limit: shown greyed, never grabbable (limited users only).</summary>
     public bool OverLimit { get; set; }
 
+    /// <summary>
+    /// From a private tracker (Prowlarr calls the indexer private), where a download costs the
+    /// account ratio. The app marks the release so nobody takes one by mistake.
+    /// </summary>
+    public bool PrivateTracker { get; set; }
+
     /// <summary>Server side only (spec 3.3), never sent to the app.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string InfoHash { get; init; } = string.Empty;

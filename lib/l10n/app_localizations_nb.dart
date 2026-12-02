@@ -18577,6 +18577,10 @@ class AppLocalizationsNb extends AppLocalizations {
       'Over størrelsesgrensen din (antall episoder i sesongen er ukjent)';
 
   @override
+  String get tgPrivateTrackerWarning =>
+      'OBS: privat tracker, denne nedlastingen teller på ratioen din';
+
+  @override
   String tgLimitThisWeek(String used) {
     return 'Denne uka: $used';
   }

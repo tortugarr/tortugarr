@@ -170,6 +170,7 @@ ProwlarrRelease asPickerRelease(TortugarrRelease r) => ProwlarrRelease(
       lowQuality: r.sd,
       liveSeeders: r.liveSeeders,
       dead: r.dead,
+      privateTracker: r.privateTracker,
       blockedReason: r.overLimit
           ? (r.rejections.map(overLimitLabel).nonNulls.firstOrNull ?? appL10n().tgOverSizeLimitUnknown)
           : null,

@@ -41,6 +41,10 @@ class ProwlarrRelease {
   /// Nobody shares it according to its own trackers; listed last.
   final bool dead;
 
+  /// From a private tracker, where a download costs the account ratio
+  /// (public build, plugin's `privateTracker`). The picker warns about it.
+  final bool privateTracker;
+
   const ProwlarrRelease({
     required this.guid,
     required this.title,
@@ -59,6 +63,7 @@ class ProwlarrRelease {
     this.blockedReason,
     this.liveSeeders,
     this.dead = false,
+    this.privateTracker = false,
   });
 
   factory ProwlarrRelease.fromJson(Map<String, dynamic> json) => ProwlarrRelease(
