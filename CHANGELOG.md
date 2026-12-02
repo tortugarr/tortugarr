@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 4.20.08 - 2026-12-03 (app build 2000065, Tortugarr plugin 1.3.0.44, Moonfin 3.0.0)
 
 **About the version numbers:** there is no 4.20.06. It was skipped by mishap: the number was
 set for a build that was never published, and the next release came out as 4.20.07. Nothing is

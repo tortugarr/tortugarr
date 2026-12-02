@@ -1,11 +1,11 @@
 name: moonfin
 description: "Tortugarr - your own streaming service: an app for Android TV, phones and tablets"
 publish_to: 'none'
-version: 4.20.07+2000064
+version: 4.20.08+2000065
 
 moonfin:
-  android_tv_version: 4.20.07
-  android_tv_build_number: 2000064
+  android_tv_version: 4.20.08
+  android_tv_build_number: 2000065
   beta: false
   beta_number: 1
 
