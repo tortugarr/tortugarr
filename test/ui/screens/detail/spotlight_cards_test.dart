@@ -29,7 +29,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Context extends Mock implements BuildContext {}
 
-class _Vm extends Mock implements ItemDetailViewModel {}
+class _Vm extends Mock implements ItemDetailViewModel {
+  @override
+  List<String> get genres => item?.genres ?? const [];
+}
 
 class _SeerrVm extends Mock implements SeerrMediaDetailViewModel {}
 

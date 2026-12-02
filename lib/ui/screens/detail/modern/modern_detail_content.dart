@@ -5241,8 +5241,10 @@ class _ModernDetailContentState extends State<ModernDetailContent> {
             );
           }
         case DetailMetadataItem.genres:
-          if (item.genres.isNotEmpty) {
-            addText(item.genres.take(3).join(' · '));
+          // A season or episode without genres shows its series' genres.
+          final genres = _vm.genres;
+          if (genres.isNotEmpty) {
+            addText(genres.take(3).join(' · '));
           }
         case DetailMetadataItem.seerrAvailability:
           final seerrStatus = seerrItemStatus(_vm);

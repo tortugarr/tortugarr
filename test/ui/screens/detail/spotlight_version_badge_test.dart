@@ -19,7 +19,10 @@ import 'package:playback_core/playback_core.dart';
 import 'package:server_core/server_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _Vm extends Mock implements ItemDetailViewModel {}
+class _Vm extends Mock implements ItemDetailViewModel {
+  @override
+  List<String> get genres => item?.genres ?? const [];
+}
 
 class _ImageApi extends Mock implements ImageApi {}
 

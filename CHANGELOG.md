@@ -40,6 +40,13 @@ missing, everything from it is in 4.20.07. From here on every release is the nex
   a library on every disk scan, so the folder used to disappear before the first download came
   and Sonarr reported a remote path mapping problem.
 
+**App**
+
+- **Episodes and seasons show their genres.** A season or episode page now shows the series'
+  genres (for example "Documentary" or "Science Fiction · Action · Comedy") when it has none of
+  its own. Jellyfin never gives seasons genres and many episodes lack them, so these pages used
+  to show none at all, while the series and every film did.
+
 **Installer**
 
 - **Clean names for new downloads.** Setup now switches on renaming in Sonarr and Radarr, so a

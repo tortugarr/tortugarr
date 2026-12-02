@@ -28,7 +28,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:playback_core/playback_core.dart';
 
-class MockItemDetailViewModel extends Mock implements ItemDetailViewModel {}
+class MockItemDetailViewModel extends Mock implements ItemDetailViewModel {
+  @override
+  List<String> get genres => item?.genres ?? const [];
+}
 class MockPluginSyncService extends Mock implements PluginSyncService {}
 class MockSeerrPreferences extends Mock implements SeerrPreferences {}
 class MockMediaServerClient extends Mock implements MediaServerClient {}

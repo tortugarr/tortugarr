@@ -12,7 +12,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _ImageApi extends Mock implements ImageApi {}
 
-class _ViewModel extends Mock implements ItemDetailViewModel {}
+class _ViewModel extends Mock implements ItemDetailViewModel {
+  @override
+  List<String> get genres => item?.genres ?? const [];
+}
 
 AggregatedItem _episode(Map<String, dynamic> extra) => AggregatedItem(
   id: 'ep-1',

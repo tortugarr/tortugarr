@@ -14,7 +14,10 @@ import 'package:moonfin/ui/screens/detail/item_detail_screen.dart';
 import 'package:moonfin/util/platform_detection.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _ViewModel extends Mock implements ItemDetailViewModel {}
+class _ViewModel extends Mock implements ItemDetailViewModel {
+  @override
+  List<String> get genres => item?.genres ?? const [];
+}
 
 class _Sync extends Mock implements PluginSyncService {}
 

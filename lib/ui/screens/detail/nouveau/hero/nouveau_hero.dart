@@ -256,8 +256,9 @@ class NouveauHeroState extends State<NouveauHero> {
     final hiddenMetadata = detailMetadataLayout.hidden(widget.prefs);
 
     final showGenres = !hiddenMetadata.contains(DetailMetadataItem.genres.id);
+    // A season or episode without genres shows its series' genres.
     final genres = showGenres
-        ? item.genres
+        ? widget.viewModel.genres
             .take(3)
             .map((genre) => genre.trim())
             .where((genre) => genre.isNotEmpty)

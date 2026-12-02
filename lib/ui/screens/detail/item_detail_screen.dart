@@ -4134,6 +4134,7 @@ class _HeaderSection extends StatelessWidget {
           selectedMediaSource: selectedMediaSource,
           upcomingEpisode: viewModel.upcomingEpisode,
           seerrStatus: seerrStatus,
+          genres: viewModel.genres,
         ),
         IncompleteRecordingDetailLine(
           itemId: item.id,
@@ -4578,11 +4579,16 @@ class DetailMetadataRow extends StatelessWidget {
   /// Trailing badges from elsewhere, laid out with the technical chips.
   final List<Widget> extraBadges;
 
+  /// The genres to show, when they differ from the item's own (a season or
+  /// episode shows its series' genres). Null means the item's own.
+  final List<String>? genres;
+
   const DetailMetadataRow({
     required this.item,
     this.selectedMediaSource,
     this.upcomingEpisode,
     this.seerrStatus,
+    this.genres,
     this.technicalOnly = false,
     this.extraBadges = const [],
   });
@@ -4648,8 +4654,9 @@ class DetailMetadataRow extends StatelessWidget {
               );
             }
           case DetailMetadataItem.genres:
-            if (item.genres.isNotEmpty) {
-              parts.add(_text(theme, item.genres.take(3).join(' \u2022 ')));
+            final shownGenres = genres ?? item.genres;
+            if (shownGenres.isNotEmpty) {
+              parts.add(_text(theme, shownGenres.take(3).join(' \u2022 ')));
             }
           case DetailMetadataItem.seerrAvailability:
             if (seerrStatus != null) {

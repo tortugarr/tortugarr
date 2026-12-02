@@ -627,6 +627,21 @@ class ItemDetailViewModel extends ChangeNotifier {
   UpcomingEpisodeInfo? _upcomingEpisode;
   UpcomingEpisodeInfo? get upcomingEpisode => _upcomingEpisode;
 
+  /// The series' genres, loaded for a Season or Episode page that has none of
+  /// its own. Jellyfin never gives seasons genres, and many episodes lack them.
+  List<String> _seriesGenres = const [];
+
+  /// The genres to show on this page: the item's own, or else its series'.
+  List<String> get genres => genresWithFallback(_item?.genres ?? const [], _seriesGenres);
+
+  /// [own] when it has any, otherwise [series]. Blank names are left out.
+  static List<String> genresWithFallback(List<String> own, List<String> series) {
+    List<String> clean(List<String> list) =>
+        list.map((g) => g.trim()).where((g) => g.isNotEmpty).toList();
+    final mine = clean(own);
+    return mine.isNotEmpty ? mine : clean(series);
+  }
+
   /// Only used to resolve an IMDb-keyed id by searching for it.
   String? _seerrOnlyTitle;
   set seerrOnlyTitle(String? value) => _seerrOnlyTitle = value;
@@ -1170,6 +1185,7 @@ class ItemDetailViewModel extends ChangeNotifier {
     // Deliberately outside the Future.wait below, so a slow Seerr server never
     // holds up library content that is already here.
     unawaited(_loadSeerrOverlay());
+    unawaited(_loadSeriesGenres());
     if (type == 'Person') {
       futures.add(_loadFilmography());
       futures.add(_loadPersonAccounts());
@@ -2852,6 +2868,27 @@ class ItemDetailViewModel extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {}
+  }
+
+  /// Fills [genres] from the series for a Season or Episode without genres of
+  /// its own. A failure leaves the page as it was.
+  Future<void> _loadSeriesGenres() async {
+    final item = _item;
+    if (item == null) return;
+    if (item.type != 'Season' && item.type != 'Episode') return;
+    if (item.genres.isNotEmpty) return;
+    final seriesId = item.seriesId;
+    if (seriesId == null || seriesId.isEmpty) return;
+    try {
+      final seriesData = await _client.itemsApi.getItem(seriesId);
+      if (_isDisposed) return;
+      final found = (seriesData['Genres'] as List?)?.whereType<String>().toList() ?? const <String>[];
+      if (found.isEmpty) return;
+      _seriesGenres = found;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('[ItemDetailViewModel] Series genres failed: $e');
+    }
   }
 
   Future<void> _loadUpcomingEpisode() async {
