@@ -329,6 +329,14 @@ internal static class OriginalTitleSearch
 
             switch (ch)
             {
+                // Folded here as well, not only by Normalize: without ICU (.NET's invariant
+                // globalization mode, as in a container without libicu) FormD leaves them whole,
+                // and "Pa.Sporet" never matched "På sporet" (2026-12-03).
+                case 'å' or 'ä' or 'à' or 'á' or 'â': sb.Append('a'); break;
+                case 'ö' or 'ó' or 'ò' or 'ô': sb.Append('o'); break;
+                case 'é' or 'è' or 'ê' or 'ë': sb.Append('e'); break;
+                case 'ü' or 'ú': sb.Append('u'); break;
+                case 'í' or 'ï': sb.Append('i'); break;
                 case 'ø': sb.Append('o'); break;
                 case 'æ': sb.Append("ae"); break;
                 case 'ß': sb.Append("ss"); break;
