@@ -42,6 +42,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddHostedService<PrivateSeedService>();
         serviceCollection.AddHostedService<SpaceRescue>();
         serviceCollection.AddHostedService<DownloadPlacer>();
+        serviceCollection.AddHostedService<IdMatchImport>();
         serviceCollection.AddHostedService<SeerrFourKSync>();
     }
 }
