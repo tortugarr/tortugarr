@@ -42,6 +42,9 @@ public sealed class ArrRelease
     /// <summary>The torrent's info hash when the indexer gives it (used for already_in_client, spec 3.3).</summary>
     public string InfoHash { get; init; } = string.Empty;
 
+    /// <summary>Found by the plugin under the original title (OriginalTitleSearch), not by the arr's own search.</summary>
+    public bool ViaOriginalTitle { get; init; }
+
     /// <summary>Reads one entry of GET /api/v3/release (Sonarr v4 / Radarr v6).</summary>
     public static ArrRelease FromJson(JsonNode n)
     {
@@ -149,6 +152,17 @@ public sealed class ReleaseDto
     /// <summary>Server side only: the magnet, for its trackers (live seed check).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string MagnetUrl { get; init; } = string.Empty;
+
+    /// <summary>Server side only: the torrent link, for a release the arr is handed (release push).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string DownloadUrl { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Server side only: found under the original title by the plugin, so the arr never saw it and
+    /// it is grabbed through the arr's release push with the title's id (OriginalTitleSearch).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ViaOriginalTitle { get; init; }
 
     /// <summary>Seeders the trackers report right now; null when not checked or no tracker answered.</summary>
     public int? LiveSeeders { get; set; }
@@ -324,6 +338,8 @@ public sealed class ReleaseFilter
                 Rejections = rejections,
                 InfoHash = r.InfoHash,
                 MagnetUrl = r.MagnetUrl,
+                DownloadUrl = r.DownloadUrl,
+                ViaOriginalTitle = r.ViaOriginalTitle,
             });
         }
 

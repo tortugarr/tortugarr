@@ -56,6 +56,9 @@ public sealed class SearchJob
 
     public int ArrId { get; set; }
 
+    /// <summary>The Sonarr series of an episode or season search (the release push needs it).</summary>
+    public int SeriesId { get; set; }
+
     public bool IsMovie => Request.Type == "movie";
 
     /// <summary>The limits of a non-administrator who searched (null for an administrator).</summary>
@@ -382,9 +385,11 @@ public sealed class TortugarrService
             }
         }
 
+        var found = raw.Where(x => x is not null).Select(x => ArrRelease.FromJson(x!)).ToList();
+        var extra = await OriginalTitleReleases(radarr, "movie", (string?)movie["originalTitle"], (string?)movie["title"], null, null, (int?)movie["year"], found, ct).ConfigureAwait(false);
         var filter = new ReleaseFilter(Cfg);
-        var (releases, early) = filter.Apply(raw.Where(x => x is not null).Select(x => ArrRelease.FromJson(x!)), "movie", home, job.Request.AllowSd);
-        LogSearch(job, "Radarr", raw.Count, releases.Count, filter, early);
+        var (releases, early) = filter.Apply(found.Concat(extra), "movie", home, job.Request.AllowSd);
+        LogSearch(job, "Radarr", raw.Count + extra.Count, releases.Count, filter, early);
         MarkOverLimit(job, releases);
         await MarkPrivateTrackers(radarr, releases, ct).ConfigureAwait(false);
         await CheckLiveSeeds(releases, ct).ConfigureAwait(false);
@@ -399,6 +404,7 @@ public sealed class TortugarrService
         var r = job.Request;
         var series = await EnsureSeries(sonarr, r.TvdbId!.Value, ct).ConfigureAwait(false);
         var seriesId = (int)series["id"]!;
+        job.SeriesId = seriesId;
         string path;
         if (r.Type == "episode")
         {
@@ -423,9 +429,12 @@ public sealed class TortugarrService
             }
         }
 
+        var found = raw.Where(x => x is not null).Select(x => ArrRelease.FromJson(x!)).ToList();
+        var original = await SeriesOriginalTitle(series, ct).ConfigureAwait(false);
+        var extra = await OriginalTitleReleases(sonarr, r.Type, original, (string?)series["title"], r.Season, r.Episode, null, found, ct).ConfigureAwait(false);
         var filter = new ReleaseFilter(Cfg);
-        var (releases, early) = filter.Apply(raw.Where(x => x is not null).Select(x => ArrRelease.FromJson(x!)), r.Type, null, r.AllowSd);
-        LogSearch(job, "Sonarr", raw.Count, releases.Count, filter, early);
+        var (releases, early) = filter.Apply(found.Concat(extra), r.Type, null, r.AllowSd);
+        LogSearch(job, "Sonarr", raw.Count + extra.Count, releases.Count, filter, early);
         if (job.Limit is not null && r.Type == "season")
         {
             job.SeasonEpisodes = await SeasonEpisodeCount(sonarr, series, seriesId, r.Season!.Value, ct).ConfigureAwait(false);
@@ -612,6 +621,97 @@ public sealed class TortugarrService
 
         var episodes = await sonarr.Get($"/episode?seriesId={seriesId}&seasonNumber={season}", ct).ConfigureAwait(false) as JsonArray;
         return episodes?.Count ?? 0;
+    }
+
+    // ------------------------------------------------------------------ original title (2026-12-03)
+
+    /// <summary>
+    /// Releases Prowlarr finds under the original title that the arr's own search missed
+    /// (OriginalTitleSearch). Empty when the original title is the same, Prowlarr is not set, or
+    /// anything fails: the arr's own results always stand.
+    /// </summary>
+    private async Task<List<ArrRelease>> OriginalTitleReleases(ArrClient arr, string kind, string? original, string? title,
+        int? season, int? episode, int? year, List<ArrRelease> already, CancellationToken ct)
+    {
+        var query = OriginalTitleSearch.QueryFor(original, title, kind, season, episode);
+        if (query is null || string.IsNullOrWhiteSpace(Cfg.ProwlarrUrl) || string.IsNullOrWhiteSpace(Cfg.ProwlarrApiKey))
+        {
+            return new List<ArrRelease>();
+        }
+
+        try
+        {
+            var arrIndexers = await arr.Get("/indexer", ct).ConfigureAwait(false) as JsonArray ?? new JsonArray();
+            var searchable = new JsonArray(arrIndexers
+                .Where(i => i is not null && (bool?)i["enableInteractiveSearch"] != false)
+                .Select(i => i!.DeepClone()).ToArray());
+            var indexers = OriginalTitleSearch.ArrIndexersByProwlarrId(searchable);
+            if (indexers.Count == 0)
+            {
+                return new List<ArrRelease>();
+            }
+
+            var profiles = await arr.Get("/releaseprofile", ct).ConfigureAwait(false) as JsonArray ?? new JsonArray();
+            var category = kind == "movie" ? OriginalTitleSearch.MovieCategory : OriginalTitleSearch.TvCategory;
+            var ids = string.Join(string.Empty, indexers.Keys.Select(k => $"&indexerIds={k}"));
+            var results = await Prowlarr.Get($"/search?query={Uri.EscapeDataString(query)}&type=search&categories={category}{ids}", ct, 90)
+                .ConfigureAwait(false) as JsonArray ?? new JsonArray();
+            var arrBase = OriginalTitleSearch.ProwlarrBaseOf(arrIndexers);
+            string ForArr(string link) => OriginalTitleSearch.ForArr(link, Cfg.ProwlarrUrl, arrBase);
+            var seen = already.Select(a => (a.IndexerId, a.Title.ToLowerInvariant())).ToHashSet();
+            var list = results
+                .Where(n => n is not null)
+                .Select(n => OriginalTitleSearch.FromProwlarr(n!, indexers, profiles, ForArr))
+                .OfType<ArrRelease>()
+                .Where(x => OriginalTitleSearch.Matches(x.Title, original!, kind, season, episode, year))
+                .Where(x => seen.Add((x.IndexerId, x.Title.ToLowerInvariant())))
+                .ToList();
+            _log.LogInformation("Tortugarr: original title {Query}: Prowlarr {Found}, kept {Kept}", query, results.Count, list.Count);
+            return list;
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _log.LogWarning("Tortugarr: original-title search {Query} skipped: {Message}", query, e.Message);
+            return new List<ArrRelease>();
+        }
+    }
+
+    /// <summary>The series' original title from Seerr (TMDB's originalName); null without Seerr or a TMDB id.</summary>
+    private async Task<string?> SeriesOriginalTitle(JsonNode series, CancellationToken ct)
+    {
+        if ((int?)series["tmdbId"] is not int tmdb || tmdb <= 0
+            || string.IsNullOrWhiteSpace(Cfg.SeerrUrl) || string.IsNullOrWhiteSpace(Cfg.SeerrApiKey))
+        {
+            return null;
+        }
+
+        try
+        {
+            var tv = await Seerr.Get($"/tv/{tmdb}", ct).ConfigureAwait(false);
+            return (string?)tv?["originalName"];
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _log.LogDebug(e, "Tortugarr: no original title from Seerr for TMDB {Id}", tmdb);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Hands a release found under the original title to the arr with the title's id (POST
+    /// /release/push); the arr takes it only when its own rules approve.
+    /// </summary>
+    private async Task PushGrab(ArrClient arr, SearchJob job, ReleaseDto shown, CancellationToken ct)
+    {
+        var id = job.IsMovie ? job.ArrId : job.SeriesId;
+        var answer = await arr.Post("/release/push", OriginalTitleSearch.PushBody(shown, job.IsMovie, id), ct, 60).ConfigureAwait(false);
+        var decision = answer is JsonArray a ? a.FirstOrDefault() : answer;
+        if ((bool?)decision?["approved"] != true)
+        {
+            var why = (decision?["rejections"] as JsonArray)?.Select(x => x is JsonObject o ? (string?)o["reason"] : x?.ToString())
+                .Where(x => !string.IsNullOrWhiteSpace(x)) ?? Enumerable.Empty<string?>();
+            throw new ArgumentException($"{arr.Name} did not take it: {string.Join("; ", why)}");
+        }
     }
 
     // ------------------------------------------------------------------ private trackers (2026-12-03)
@@ -1811,7 +1911,14 @@ public sealed class TortugarrService
         await PointCategoryAtTitleLibrary(arr, job, shown.Size, ct).ConfigureAwait(false);
         try
         {
-            await arr.Post("/release", GrabBody(job.Request.Type, job.ArrId, g.Guid, g.IndexerId), ct, 60).ConfigureAwait(false);
+            if (shown.ViaOriginalTitle)
+            {
+                await PushGrab(arr, job, shown, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                await arr.Post("/release", GrabBody(job.Request.Type, job.ArrId, g.Guid, g.IndexerId), ct, 60).ConfigureAwait(false);
+            }
         }
         catch (UpstreamException e) when (e.Message.Contains("in cache", StringComparison.OrdinalIgnoreCase))
         {
