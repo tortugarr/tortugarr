@@ -18,6 +18,23 @@ public class OriginalTitleSearchTests
         Assert.Equal("Nordsjøen", OriginalTitleSearch.QueryFor("Nordsjøen", "The Burning Sea", "movie", null, null));
     }
 
+    [Fact]
+    public void An_episode_is_also_searched_as_its_season_because_the_tracker_may_have_only_the_pack()
+    {
+        Assert.Equal(new[] { "Vikingane S01E01", "Vikingane S01" }, OriginalTitleSearch.QueriesFor("Vikingane", "Norsemen", "episode", 1, 1));
+        Assert.Equal(new[] { "Vikingane S01" }, OriginalTitleSearch.QueriesFor("Vikingane", "Norsemen", "season", 1, null));
+        Assert.Equal(new[] { "Nordsjøen" }, OriginalTitleSearch.QueriesFor("Nordsjøen", "The Burning Sea", "movie", null, null));
+        Assert.Empty(OriginalTitleSearch.QueriesFor("Kon-Tiki", "Kon-Tiki", "episode", 1, 1));
+    }
+
+    [Theory]
+    [InlineData("Vikingane.S01.NORWEGiAN.1080p.NRK.WEB-DL.H.264-GRP", 1)]
+    [InlineData("Vikingane S02 720p HDTV DD5.1 x264-GRP", 2)]
+    [InlineData("Vikingane.S01E03.NORWEGiAN.1080p.WEB-DL.H.264-GRP", null)]
+    [InlineData("Nordsjoen.2021.NORWEGiAN.1080p.BluRay.x264-GRP", null)]
+    public void A_pack_names_its_season(string release, int? season) =>
+        Assert.Equal(season, OriginalTitleSearch.PackSeason(release));
+
     [Theory]
     [InlineData("Kon-Tiki", "Kon-Tiki")]
     [InlineData("Kon-Tiki", "Kon Tiki")]
@@ -32,6 +49,8 @@ public class OriginalTitleSearchTests
     [InlineData("Vikinger.Vs.Nazister.S01E03.NORWEGiAN.1080p.WEB-DL.H.264-GRP", "season", 1, null, false)]
     [InlineData("Vikinger.Vs.Nazister.S01E03.NORWEGiAN.1080p.WEB-DL.H.264-GRP", "episode", 1, 3, true)]
     [InlineData("Vikinger.Vs.Nazister.S01E04.NORWEGiAN.1080p.WEB-DL.H.264-GRP", "episode", 1, 3, false)]
+    [InlineData("Vikinger.Vs.Nazister.S01.NORWEGiAN.1080p.NRK.WEB-DL.H.264-GRP", "episode", 1, 3, true)]
+    [InlineData("Vikinger.Vs.Nazister.S02.NORWEGiAN.1080p.NRK.WEB-DL.H.264-GRP", "episode", 1, 3, false)]
     [InlineData("Vikingane.S02.NORWEGIAN.720p.WEB.x264-GRP", "season", 2, null, false)]
     [InlineData("The.Last.Battle.of.the.Vikings.2012.1080p.WEB", "season", 1, null, false)]
     public void Only_the_asked_season_or_episode_of_this_title_is_kept(string release, string kind, int season, int? episode, bool kept) =>

@@ -633,8 +633,9 @@ public sealed class TortugarrService
     private async Task<List<ArrRelease>> OriginalTitleReleases(ArrClient arr, string kind, string? original, string? title,
         int? season, int? episode, int? year, List<ArrRelease> already, CancellationToken ct)
     {
-        var query = OriginalTitleSearch.QueryFor(original, title, kind, season, episode);
-        if (query is null || string.IsNullOrWhiteSpace(Cfg.ProwlarrUrl) || string.IsNullOrWhiteSpace(Cfg.ProwlarrApiKey))
+        var queries = OriginalTitleSearch.QueriesFor(original, title, kind, season, episode);
+        var query = string.Join(" | ", queries);
+        if (queries.Count == 0 || string.IsNullOrWhiteSpace(Cfg.ProwlarrUrl) || string.IsNullOrWhiteSpace(Cfg.ProwlarrApiKey))
         {
             return new List<ArrRelease>();
         }
@@ -654,8 +655,9 @@ public sealed class TortugarrService
             var profiles = await arr.Get("/releaseprofile", ct).ConfigureAwait(false) as JsonArray ?? new JsonArray();
             var category = kind == "movie" ? OriginalTitleSearch.MovieCategory : OriginalTitleSearch.TvCategory;
             var ids = string.Join(string.Empty, indexers.Keys.Select(k => $"&indexerIds={k}"));
-            var results = await Prowlarr.Get($"/search?query={Uri.EscapeDataString(query)}&type=search&categories={category}{ids}", ct, 90)
-                .ConfigureAwait(false) as JsonArray ?? new JsonArray();
+            var answers = await Task.WhenAll(queries.Select(q =>
+                Prowlarr.Get($"/search?query={Uri.EscapeDataString(q)}&type=search&categories={category}{ids}", ct, 90))).ConfigureAwait(false);
+            var results = answers.OfType<JsonArray>().SelectMany(a => a).ToList();
             var arrBase = OriginalTitleSearch.ProwlarrBaseOf(arrIndexers);
             string ForArr(string link) => OriginalTitleSearch.ForArr(link, Cfg.ProwlarrUrl, arrBase);
             var seen = already.Select(a => (a.IndexerId, a.Title.ToLowerInvariant())).ToHashSet();
@@ -704,6 +706,7 @@ public sealed class TortugarrService
     private async Task PushGrab(ArrClient arr, SearchJob job, ReleaseDto shown, CancellationToken ct)
     {
         var id = job.IsMovie ? job.ArrId : job.SeriesId;
+        await MonitorForPush(arr, job, shown, id, ct).ConfigureAwait(false);
         var answer = await arr.Post("/release/push", OriginalTitleSearch.PushBody(shown, job.IsMovie, id), ct, 60).ConfigureAwait(false);
         var decision = answer is JsonArray a ? a.FirstOrDefault() : answer;
         if ((bool?)decision?["approved"] != true)
@@ -711,6 +714,40 @@ public sealed class TortugarrService
             var why = (decision?["rejections"] as JsonArray)?.Select(x => x is JsonObject o ? (string?)o["reason"] : x?.ToString())
                 .Where(x => !string.IsNullOrWhiteSpace(x)) ?? Enumerable.Empty<string?>();
             throw new ArgumentException($"{arr.Name} did not take it: {string.Join("; ", why)}");
+        }
+    }
+
+    /// <summary>
+    /// A pushed release is not a search, so the arr takes it only for a monitored title: the movie,
+    /// or the series and the episodes the release brings (the whole season for a pack). 2026-12-03:
+    /// Norsemen was not monitored, and its tracker had only season packs.
+    /// </summary>
+    private async Task MonitorForPush(ArrClient arr, SearchJob job, ReleaseDto shown, int id, CancellationToken ct)
+    {
+        var title = await arr.Get(job.IsMovie ? $"/movie/{id}" : $"/series/{id}", ct).ConfigureAwait(false);
+        if (title is JsonObject t && (bool?)t["monitored"] != true)
+        {
+            t["monitored"] = true;
+            await arr.Put(job.IsMovie ? $"/movie/{id}" : $"/series/{id}", t, ct).ConfigureAwait(false);
+        }
+
+        if (job.IsMovie)
+        {
+            return;
+        }
+
+        var season = OriginalTitleSearch.PackSeason(shown.Title);
+        var episodes = season is int s
+            ? (await arr.Get($"/episode?seriesId={id}&seasonNumber={s}", ct).ConfigureAwait(false) as JsonArray ?? new JsonArray())
+                .Select(e => (int?)e?["id"]).OfType<int>().ToList()
+            : job.Request.Type == "episode" ? new List<int> { job.ArrId } : new List<int>();
+        if (episodes.Count > 0)
+        {
+            await arr.Put("/episode/monitor", new JsonObject
+            {
+                ["episodeIds"] = new JsonArray(episodes.Select(e => (JsonNode)e).ToArray()),
+                ["monitored"] = true,
+            }, ct).ConfigureAwait(false);
         }
     }
 

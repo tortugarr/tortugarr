@@ -47,8 +47,35 @@ internal static class OriginalTitleSearch
     }
 
     /// <summary>
+    /// Every text to search for. An episode is searched as itself and as its season, because a
+    /// Nordic tracker often has only the season pack (2026-12-03: "Vikingane S01E01" found nothing,
+    /// "Vikingane S01" found six packs).
+    /// </summary>
+    public static List<string> QueriesFor(string? originalTitle, string? title, string kind, int? season, int? episode)
+    {
+        var list = new List<string>();
+        if (QueryFor(originalTitle, title, kind, season, episode) is { } first)
+        {
+            list.Add(first);
+            if (kind == "episode" && QueryFor(originalTitle, title, "season", season, null) is { } pack)
+            {
+                list.Add(pack);
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>The season a release is the whole of ("Vikingane.S01.NORWEGiAN..." is 1); null for an episode or a movie.</summary>
+    public static int? PackSeason(string releaseTitle) =>
+        EpisodeTag.Match(releaseTitle) is { Success: true } se && !se.Groups[2].Success
+            ? int.Parse(se.Groups[1].Value, CultureInfo.InvariantCulture)
+            : null;
+
+    /// <summary>
     /// The release is this title: its name starts with the original title (accents folded), and it
-    /// is the asked season pack, the asked episode, or a movie of about the right year.
+    /// is the asked season pack, the asked episode or the pack of its season, or a movie of about
+    /// the right year.
     /// </summary>
     public static bool Matches(string releaseTitle, string originalTitle, string kind, int? season, int? episode, int? year)
     {
@@ -65,9 +92,11 @@ internal static class OriginalTitleSearch
                 // A season pack of that season: S01 with no episode number after it.
                 return se.Success && int.Parse(se.Groups[1].Value, CultureInfo.InvariantCulture) == season && !se.Groups[2].Success;
             case "episode":
-                return se.Success && se.Groups[2].Success
+                // The episode itself, or the pack of its season: grabbing the pack downloads the
+                // whole season, which is all the tracker may have.
+                return se.Success
                     && int.Parse(se.Groups[1].Value, CultureInfo.InvariantCulture) == season
-                    && int.Parse(se.Groups[2].Value, CultureInfo.InvariantCulture) == episode;
+                    && (!se.Groups[2].Success || int.Parse(se.Groups[2].Value, CultureInfo.InvariantCulture) == episode);
             default:
                 if (se.Success)
                 {

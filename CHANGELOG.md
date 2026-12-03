@@ -1,12 +1,12 @@
 # Changelog
 
-## 4.20.08 - 2026-12-03 (app build 2000065, Tortugarr plugin 1.3.0.47, Moonfin 3.0.0)
+## 4.20.08 - 2026-12-03 (app build 2000065, Tortugarr plugin 1.3.0.48, Moonfin 3.0.0)
 
 **About the version numbers:** there is no 4.20.06. It was skipped by mishap: the number was
 set for a build that was never published, and the next release came out as 4.20.07. Nothing is
 missing, everything from it is in 4.20.07. From here on every release is the next number.
 
-**Server** (Tortugarr plugin 1.3.0.47)
+**Server** (Tortugarr plugin 1.3.0.48)
 
 - **Norwegian and other non-English titles are also searched by their own name.** Radarr and
   Sonarr search by the English title, and an indexer that only searches by text never finds a
@@ -18,6 +18,11 @@ missing, everything from it is in 4.20.07. From here on every release is the nex
   import such a download by themselves ("matched to series by ID. Automatic import is not
   possible"), although they have matched every file: Tortugarr now confirms that import for them
   every minute, taking only the files they have no objection to, as their Manual Import would.
+  An episode is searched as itself and as its season, since a Nordic tracker often has only the
+  season pack ("Vikingane S01E01" found nothing, "Vikingane S01" found six): picking a pack
+  downloads the whole season. Before handing it over, Tortugarr marks the series and the
+  episodes the release brings as monitored, because Sonarr takes a handed-over release only for
+  monitored episodes.
 
 - **Releases from a private tracker are marked in the release list.** A tracker Prowlarr calls
   private (where every download counts against the account's ratio) now shows a warning on each
