@@ -63,6 +63,11 @@ missing, everything from it is in 4.20.07. From here on every release is the nex
 
 **App**
 
+- **Films requested in 4K no longer turn "Deleted" overnight in Requests.** Tortugarr keeps
+  every quality in one library, but Seerr's nightly availability check looks for the 4K copy on
+  a separate 4K server, finds none and marks it deleted. A 4K request now reads Available as
+  long as the title is in the library; a title that really was deleted still reads Deleted.
+
 - **Episodes and seasons show their genres.** A season or episode page now shows the series'
   genres (for example "Documentary" or "Science Fiction · Action · Comedy") when it has none of
   its own. Jellyfin never gives seasons genres and many episodes lack them, so these pages used

@@ -1962,11 +1962,14 @@ class _StatusChip extends StatelessWidget {
         : request.media?.status;
     // Tortugarr runs one library and one Radarr for every quality, so Seerr's
     // separate 4K status (it follows a 4K Radarr only) never turns Available.
-    // A 4K request is fulfilled once the title is available at all.
+    // A 4K request is fulfilled once the title is available at all. Seerr's
+    // nightly availability sync (04:00) also flips that 4K status to 7
+    // "Deleted", since no 4K server ever holds the file (2026-11-29: Violent
+    // Night and Amsterdam, requested in 4K and in the library, read Deleted).
+    // A title that really is deleted loses its normal status 5 as well.
     if (request.is4k &&
         request.media?.status == 5 &&
-        mediaStatus != 6 &&
-        mediaStatus != 7) {
+        mediaStatus != 6) {
       mediaStatus = 5;
     }
     // Seerr shows one media status as two words. Its StatusBadge reads

@@ -24,8 +24,18 @@ void main() {
     expect(label, l10n.seerrRequestedStatus);
   });
 
-  test('a deleted or blocklisted 4K status is kept', () {
+  test("Seerr's nightly 4K Deleted on a title in the library reads Available", () {
     final (label, _) = SeerrRequestsScreen.statusInfoFor(_req(is4k: true, status: 5, status4k: 7), l10n);
+    expect(label, l10n.seerrAvailableStatus);
+  });
+
+  test('a 4K request whose title really is deleted reads Deleted', () {
+    final (label, _) = SeerrRequestsScreen.statusInfoFor(_req(is4k: true, status: 7, status4k: 7), l10n);
     expect(label, l10n.deletedStatus);
+  });
+
+  test('a blocklisted 4K status is kept', () {
+    final (label, _) = SeerrRequestsScreen.statusInfoFor(_req(is4k: true, status: 5, status4k: 6), l10n);
+    expect(label, l10n.blocklistedStatus);
   });
 }
